@@ -3,7 +3,7 @@
 import { DEMO, store } from './store.js';
 import { setLang, t } from './i18n.js';
 import { MIN, cycleBounds, cycleKeyOf, fmtDur, fmtTime, shiftKey } from './time.js';
-import { isOngoing } from './stats.js';
+import { chipType, dropEnd, isOngoing, sleepChip } from './stats.js';
 import { esc, icon } from './ui.js';
 import { dayHTML } from './day.js';
 import { cycleHTML } from './cycle.js';
@@ -14,7 +14,7 @@ import { hideToast, toast } from './toast.js';
 import { onSyncStatus, startSync, syncAvailable, syncStatus } from './sync-client.js';
 
 const app = document.getElementById('app');
-const ui = { view: 'day', key: null };
+const ui = { view: 'day', key: null, range: 14, picked: null, table: false };
 
 const baby = () => store.doc.baby;
 const todayKey = () => cycleKeyOf(Date.now(), baby().dayStart);
@@ -37,7 +37,10 @@ function render() {
   document.documentElement.lang = store.device.lang;
   document.title = t('title', baby().name);
 
-  const ctx = { events: store.events, baby: baby(), now, key: ui.key, todayKey: today, me: store.device.me };
+  const ctx = {
+    events: store.events, baby: baby(), now, key: ui.key, todayKey: today, me: store.device.me,
+    range: ui.range, picked: ui.picked, table: ui.table,
+  };
   const tabs = [['day', t('tabDay')], ['cycle', t('tabCycle')], ['foods', t('tabFoods')]]
     .map(([v, label]) => `<button class="tab ${ui.view === v ? 'is-on' : ''}" data-act="tab" data-view="${v}" aria-pressed="${ui.view === v}">${label}</button>`)
     .join('');
@@ -84,17 +87,21 @@ function go(view, key, { jump = false } = {}) {
   else if (view !== 'day') window.scrollTo({ top: 0 });
 }
 
-const label = (type) => t(type);
+/** The word a toast uses: the button's for a sleep (Nap or Sleep), the entry's otherwise. */
+const label = (type, chip) => (type === 'sleep' ? t(`chip_${chip}`) : t(type));
 
 /** A tap on a chip means "now": start or stop a timer, or note a moment. */
-function tapChip(type) {
+function tapChip(chip) {
+  const type = chipType(chip);
   const now = Math.floor(Date.now() / MIN) * MIN;
+  // One sleep at a time: Nap and Sleep both stop the one that is running.
   const running = store.events.find((e) => e.type === type && isOngoing(e));
   let fresh = null;
   if (running) {
     const end = Math.max(Date.now(), running.start + MIN);
+    const was = type === 'sleep' ? sleepChip(running, baby(), end) : chip;
     store.update(running.id, { end });
-    toast(t('tStopped', label(type), fmtDur(end - running.start)), { undo: true });
+    toast(t('tStopped', label(type, was), fmtDur(end - running.start)), { undo: true });
   } else if (type === 'sleep' || type === 'feed') {
     store.action(() => {
       if (type === 'sleep') {
@@ -105,10 +112,10 @@ function tapChip(type) {
       }
       store.add({ type, start: now, end: null, ...(type === 'feed' ? { side: nextSide(now) } : {}) });
     });
-    toast(t('tStarted', label(type), fmtTime(now)), { undo: true });
+    toast(t('tStarted', label(type, chip), fmtTime(now)), { undo: true });
   } else {
     fresh = store.add(type === 'meal' ? { type, start: now, foods: [] } : { type, start: now });
-    toast(t('tLogged', label(type), fmtTime(now)), { undo: true });
+    toast(t('tLogged', label(type, chip), fmtTime(now)), { undo: true });
   }
   if (ui.key !== todayKey()) go('day', todayKey(), { jump: true });
   if (fresh?.type === 'meal') openEvent(fresh.id, { fresh: true });
@@ -123,7 +130,8 @@ function nextSide(before) {
 }
 
 /** A chip was dropped on the timeline at `ts`. */
-function createAt(type, ts) {
+function createAt(chip, ts) {
+  const type = chipType(chip);
   const now = Date.now();
   const b = cycleBounds(ui.key, baby());
   const fields = { type, start: ts };
@@ -133,10 +141,8 @@ function createAt(type, ts) {
       end = ts + 15 * MIN;
       fields.side = nextSide(ts);
     } else {
-      // Dropped in the evening, a sleep runs until morning; in the day it is a one-hour nap.
-      end = ts >= b.nightStart - 30 * MIN ? b.end : ts + 60 * MIN;
-      const next = store.events.filter((e) => e.type === 'sleep' && e.start > ts).sort((x, y) => x.start - y.start)[0];
-      if (next) end = Math.min(end, next.start);
+      // A nap lasts an hour, a sleep runs until morning.
+      end = dropEnd(chip, ts, b, store.events);
     }
     // Reaching past "now" means it is still going on (unless a timer is already running).
     const alreadyRunning = store.events.some((e) => e.type === type && isOngoing(e));
@@ -144,7 +150,7 @@ function createAt(type, ts) {
   }
   if (type === 'meal') fields.foods = [];
   const ev = store.add(fields);
-  toast(t('tLogged', label(type), fmtTime(ts)), { undo: true });
+  toast(t('tLogged', label(type, chip), fmtTime(ts)), { undo: true });
   if (type === 'meal') openEvent(ev.id, { fresh: true });
 }
 
@@ -167,6 +173,21 @@ function resize(id, patch) {
   toast(t('tDuration', fmtDur(end - start)), { undo: true });
 }
 
+/** Trend charts: change how many days they cover. */
+function pickRange(days) {
+  ui.range = days;
+  ui.picked = null;
+  render();
+  document.querySelector(`[data-act="range"][data-n="${days}"]`)?.focus({ preventScroll: true });
+}
+
+/** Trend charts: a tap on a bar shows that day in every chart; a second tap lets go. */
+function pickDay(key, chart) {
+  ui.picked = ui.picked === key ? null : key;
+  render();
+  document.querySelector(`[data-act="pick"][data-chart="${chart}"][data-key="${key}"]`)?.focus({ preventScroll: true });
+}
+
 document.addEventListener('click', (e) => {
   const act = e.target.closest('[data-act]');
   if (act) {
@@ -176,6 +197,8 @@ document.addEventListener('click', (e) => {
     else if (name === 'next') go('day', shiftKey(ui.key, 1));
     else if (name === 'today') go('day', todayKey(), { jump: true });
     else if (name === 'goto') go('day', key, { jump: true });
+    else if (name === 'range') pickRange(Number(act.dataset.n));
+    else if (name === 'pick') pickDay(key, act.dataset.chart);
     else if (name === 'settings') openSettings();
     else if (name === 'undo') {
       store.undo();
@@ -185,10 +208,15 @@ document.addEventListener('click', (e) => {
   }
   if (justDragged()) return;
   const chip = e.target.closest('.chip');
-  if (chip) return tapChip(chip.dataset.type);
+  if (chip) return tapChip(chip.dataset.chip);
   const blk = e.target.closest('.blk');
   if (blk) openEvent(blk.dataset.id);
 });
+
+// Remember that the table of numbers is open: the view is redrawn from state.
+document.addEventListener('toggle', (e) => {
+  if (e.target.matches?.('.ttable')) ui.table = e.target.open;
+}, true);
 
 document.addEventListener('keydown', (e) => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.blk')) {

@@ -3,8 +3,8 @@
 
 import { t } from './i18n.js';
 import { MIN, DAY_MIN, cycleBounds, fmtDur, fmtTime, pad, shiftKey } from './time.js';
-import { cycleStats, endOf, foodJournal, isNightSleep, isOngoing, newFoodsOf } from './stats.js';
-import { TYPES, dayParts, esc, icon, initial, sideShort, skyGradient } from './ui.js';
+import { CHIPS, cycleStats, endOf, foodJournal, isNightSleep, isOngoing, newFoodsOf, runningFor } from './stats.js';
+import { dayParts, esc, icon, initial, sideShort, skyGradient } from './ui.js';
 
 const SIDE_ITEM_MIN = 28; // side-lane items are never drawn shorter than this
 
@@ -18,7 +18,7 @@ export function dayHTML(ctx) {
       <div class="day-grid">
         <aside class="side">
           ${summaryHTML(ctx, bounds, journal)}
-          ${trayHTML(events, now)}
+          ${trayHTML(events, baby, now)}
         </aside>
         ${timelineHTML(ctx, bounds, journal)}
       </div>
@@ -91,14 +91,14 @@ function summaryHTML({ events, baby, key, now, todayKey }, bounds, journal) {
     </div>`;
 }
 
-function trayHTML(events, now) {
-  const chips = TYPES.map((type) => {
-    const running = events.find((e) => e.type === type && isOngoing(e));
-    const label = running ? t('stop') : t(type);
+function trayHTML(events, baby, now) {
+  const chips = CHIPS.map(({ id, type }) => {
+    const running = runningFor(id, events, baby, now);
+    const label = running ? t('stop') : t(`chip_${id}`);
     const sub = running ? fmtDur(now - running.start) : '';
     return `
-      <button class="chip chip-${type} ${running ? 'is-live' : ''}" data-type="${type}">
-        <span class="chip-ico">${icon(type)}</span>
+      <button class="chip chip-${type} chip-is-${id} ${running ? 'is-live' : ''}" data-type="${type}" data-chip="${id}">
+        <span class="chip-ico">${icon(id)}</span>
         <span class="chip-lab">${label}</span>
         ${sub ? `<span class="chip-sub">${sub}</span>` : ''}
       </button>`;

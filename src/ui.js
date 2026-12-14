@@ -9,12 +9,16 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
 const MOON = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
 const SUN = '<circle cx="12" cy="12" r="4.6"/><path class="st" d="M12 2v2.6M12 19.4V22M2 12h2.6M19.4 12H22M4.9 4.9l1.9 1.9M17.2 17.2l1.9 1.9M4.9 19.1l1.9-1.9M17.2 6.8l1.9-1.9"/>';
 
+const DROP = '<path d="M12 2.5c3.6 4.4 6.5 8 6.5 11.9a6.5 6.5 0 0 1-13 0c0-3.9 2.9-7.5 6.5-11.9Z"/>';
+
 const PATHS = {
   sleep: MOON,
+  nap: '<path class="st" d="M4.5 10h8l-8 9.5h8M14.5 3.5h5.5l-5.5 6.5H20"/>',
+  eat: DROP,
   moon: MOON,
   wake: SUN,
   sun: SUN,
-  feed: '<path d="M12 2.5c3.6 4.4 6.5 8 6.5 11.9a6.5 6.5 0 0 1-13 0c0-3.9 2.9-7.5 6.5-11.9Z"/>',
+  feed: DROP,
   meal: '<path d="M2.5 11h19a9.5 9.5 0 0 1-19 0Z"/><circle cx="12" cy="5.5" r="2.5"/>',
   left: '<path class="st" d="M14.5 5.5 8 12l6.5 6.5"/>',
   right: '<path class="st" d="M9.5 5.5 16 12l-6.5 6.5"/>',
@@ -25,8 +29,6 @@ const PATHS = {
 
 export const icon = (name) =>
   `<svg class="ico ico-${name}" viewBox="0 0 24 24" aria-hidden="true">${PATHS[name]}</svg>`;
-
-export const TYPES = ['sleep', 'feed', 'meal', 'wake'];
 
 export function dayParts(key) {
   const d = parseKey(key);

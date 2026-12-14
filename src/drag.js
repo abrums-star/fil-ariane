@@ -52,7 +52,7 @@ function onDown(e) {
   };
 
   if (chip) {
-    drag = { ...base, kind: 'chip', type: chip.dataset.type, el: chip, leftTray: false };
+    drag = { ...base, kind: 'chip', type: chip.dataset.type, chip: chip.dataset.chip, el: chip, leftTray: false };
   } else if (handle) {
     drag = { ...base, kind: 'resize', edge: handle.dataset.h, el: blk, id: blk.dataset.id,
       top: Number(blk.dataset.top), height: Number(blk.dataset.height) };
@@ -187,7 +187,7 @@ function onUp(e) {
 
   const at = (min) => info.start + min * MIN;
   if (d.kind === 'chip') {
-    if (d.dropMin != null) handlers.onCreate?.(d.type, at(d.dropMin));
+    if (d.dropMin != null) handlers.onCreate?.(d.chip, at(d.dropMin));
   } else if (d.kind === 'move') {
     const deltaMin = d.newTop - d.top;
     if (deltaMin) handlers.onMove?.(d.id, deltaMin * MIN);

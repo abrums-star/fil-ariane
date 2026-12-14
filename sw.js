@@ -37,6 +37,7 @@ const SHELL = [
   'src/sync.js',
   'src/time.js',
   'src/toast.js',
+  'src/trends.js',
   'src/ui.js',
 ];
 

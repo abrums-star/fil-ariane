@@ -32,6 +32,41 @@ export function mergeIntervals(list, tolerance = 0) {
   return out;
 }
 
+/**
+ * The four buttons of the tray. Nap and Sleep both log a sleep: they differ only by the
+ * length a drop gets. Nap or night stays derived (isNightSleep), never stored.
+ */
+export const CHIPS = [
+  { id: 'nap', type: 'sleep' },
+  { id: 'eat', type: 'feed' },
+  { id: 'sleep', type: 'sleep' },
+  { id: 'wake', type: 'wake' },
+];
+
+export const chipType = (id) => CHIPS.find((c) => c.id === id)?.type ?? id;
+
+/** The button that stands for a sleep: Sleep for a night, Nap otherwise, as the thread names it. */
+export const sleepChip = (ev, settings, now) => (isNightSleep(ev, settings, now) ? 'sleep' : 'nap');
+
+/** The running entry a button shows and stops, or null. */
+export function runningFor(chip, events, settings, now) {
+  const type = chipType(chip);
+  const ev = alive(events).find((e) => e.type === type && isOngoing(e));
+  if (!ev) return null;
+  return type !== 'sleep' || sleepChip(ev, settings, now) === chip ? ev : null;
+}
+
+/**
+ * Where a sleep dropped at `ts` ends: a nap lasts an hour, a sleep runs to the morning
+ * (`bounds.end`). Never over the sleep that comes after it.
+ */
+export function dropEnd(chip, ts, bounds, events) {
+  let end = chip === 'sleep' ? bounds.end : ts + 60 * MIN;
+  const next = alive(events).filter((e) => e.type === 'sleep' && e.start > ts).sort((a, b) => a.start - b.start)[0];
+  if (next) end = Math.min(end, next.start);
+  return end;
+}
+
 /** A sleep is night sleep when at least half of it falls inside its cycle's night. */
 export function isNightSleep(ev, settings, now) {
   const b = cycleBounds(cycleKeyOf(ev.start, settings.dayStart), settings);
@@ -121,21 +156,46 @@ export function cycleStats(events, key, settings, now = Date.now()) {
   };
 }
 
-/** Averages over several cycles, for the cycle view. Empty cycles are left out. */
-export function averages(events, keys, settings, now = Date.now()) {
-  const all = keys.map((k) => cycleStats(events, k, settings, now));
-  const days = all.filter((s) => s.count > 0);
-  const nights = all.filter((s) => s.night && !s.night.ongoing);
-  const avg = (arr, f) => (arr.length ? arr.reduce((n, x) => n + f(x), 0) / arr.length : null);
-  return {
-    days: days.length,
-    nights: nights.length,
-    nightMs: avg(nights, (s) => s.night.sleepMs),
-    wakeups: avg(nights, (s) => s.night.wakeups),
-    naps: avg(days, (s) => s.naps),
-    napMs: avg(days, (s) => s.napMs),
-    feeds: avg(days, (s) => s.feeds),
-  };
+/**
+ * One point per cycle, for the trend charts. `null` means "nothing to plot", which is not
+ * zero: a day nobody logged, or a night that is still going on, leaves a hole in the chart.
+ */
+export function trend(events, keys, settings, now = Date.now()) {
+  return keys.map((key) => {
+    const s = cycleStats(events, key, settings, now);
+    const night = s.night && !s.night.ongoing ? s.night : null;
+    const logged = s.count > 0;
+    return {
+      key,
+      logged,
+      nightMs: night ? night.sleepMs : null,
+      longestMs: night ? night.longestMs : null,
+      wakeups: night ? night.wakeups : null,
+      bedtime: night ? night.bedtime : null,
+      morning: night ? night.morning : null,
+      naps: logged ? s.naps : null,
+      napMs: logged ? s.napMs : null,
+      feeds: logged ? s.feeds : null,
+      nightFeeds: logged ? s.nightFeeds : null,
+    };
+  });
+}
+
+/** Average of one field over the points that have it. `null` when none does. */
+export function mean(points, field) {
+  const values = points.map((p) => p[field]).filter((v) => v != null);
+  return values.length ? values.reduce((n, v) => n + v, 0) / values.length : null;
+}
+
+/**
+ * A round top value and its tick marks for a chart axis: the smallest step in `steps`
+ * that reaches `maxValue` in at most `maxTicks` steps.
+ */
+export function axis(maxValue, steps, maxTicks = 4) {
+  const top = Math.max(maxValue ?? 0, steps[0]);
+  const step = steps.find((s) => Math.ceil(top / s) <= maxTicks) ?? steps.at(-1);
+  const count = Math.ceil(top / step);
+  return { max: count * step, ticks: Array.from({ length: count + 1 }, (_, i) => i * step) };
 }
 
 export const foodKey = (name) => name.trim().toLocaleLowerCase();

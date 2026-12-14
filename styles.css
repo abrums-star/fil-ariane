@@ -313,6 +313,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   -webkit-touch-callout: none;
 }
 .chip-sleep, .sheet-sleep { --c: var(--sleep); }
+.chip-is-sleep { --c: var(--sleep-night); }
 .chip-feed, .sheet-feed { --c: var(--feed); }
 .chip-meal, .sheet-meal { --c: var(--meal); }
 .chip-wake, .sheet-wake { --c: var(--wake); }
@@ -331,6 +332,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   transition: transform 0.08s, box-shadow 0.08s;
 }
 .chip-sleep .chip-ico { border-radius: 50%; }
+.chip-is-nap .chip-ico { border-radius: 20px 20px 20px 6px; }
 .chip-feed .chip-ico { border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; }
 .chip-meal .chip-ico { border-radius: 16px 16px 27px 27px; }
 .chip-wake .chip-ico, .sheet-wake .chip-ico { color: var(--on-wake); }
@@ -616,14 +618,72 @@ html.is-dragging, html.is-dragging * { cursor: grabbing !important; user-select:
 .legend .m-wake { height: 12px; }
 .legend-meta .ico { font-size: 14px; color: var(--wake-deep); }
 
-.kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.kpi { padding: 15px; border: 1px solid var(--line); border-radius: 22px; background: var(--card); }
+/* ---------- trends: one small chart per measure, under the cycle rows ---------- */
+
+/* Chart fills. Checked with the dataviz palette validator on each theme's card colour. */
+:root { --c-night: #4b45e8; --c-nap: #6c7bff; --c-wake: #cc8500; --c-feed: #ff4f8b; }
+:root[data-theme='night'] { --c-night: #6c7bff; --c-nap: #8590ff; --c-wake: #cc8f00; }
+
+.trends-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 28px; }
+.trends-head .section-title { margin: 0; }
+.ranges { order: 0; width: auto; }
+.ranges .tab { flex: none; padding: 7px 13px; font-size: 13.5px; }
+.trends-hint { margin: 8px 0 12px; min-height: 20px; font-size: 13.5px; color: var(--ink-2); }
+.trends-hint b { color: var(--ink); font-weight: 700; }
+.link { border: 0; background: none; padding: 0 0 0 8px; font: 600 13.5px var(--text); color: var(--feed-deep); text-decoration: underline; text-underline-offset: 3px; }
+
+.tcards { display: grid; gap: 10px; }
+.tcard { padding: 15px 14px 12px; border: 1px solid var(--line); border-radius: 22px; background: var(--card); }
 .kpi-big { font: 800 32px/1 var(--display); letter-spacing: -0.045em; }
-.kpi-night .kpi-big, .kpi-nap .kpi-big { color: var(--sleep); }
-.kpi-wake .kpi-big { color: var(--wake-deep); }
-.kpi-feed .kpi-big { color: var(--feed); }
+.tcard-night .kpi-big { color: var(--c-night); }
+.tcard-nap .kpi-big { color: var(--sleep); }
+.tcard-wake .kpi-big { color: var(--wake-deep); }
+.tcard-feed .kpi-big { color: var(--feed); }
 .kpi-lab { margin-top: 5px; font-size: 13.5px; color: var(--ink-2); }
+.kpi-lab b { color: var(--ink); font-weight: 700; }
 .kpi-sub { font-size: 12px; color: var(--ink-3); }
+
+.plot { display: grid; grid-template-columns: 30px minmax(0, 1fr); grid-template-rows: 116px auto; column-gap: 6px; margin-top: 16px; }
+.plot-y { position: relative; }
+.plot-y span { position: absolute; right: 0; transform: translateY(50%); font: 600 10.5px var(--text); color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.plot-area { position: relative; }
+.gl { position: absolute; left: 0; right: 0; height: 1px; background: var(--line); }
+.cols, .plot-x { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+.cols { position: absolute; inset: 0; }
+.col { position: relative; display: flex; align-items: flex-end; justify-content: center; height: 100%; min-width: 0; border: 0; padding: 0; background: none; }
+.col::before { content: ''; position: absolute; inset: -4px 1px 0; border-radius: 7px; background: var(--ink); opacity: 0; }
+.col:hover::before { opacity: 0.05; }
+.col.is-on::before { opacity: 0.1; }
+.bar { position: relative; display: block; width: min(24px, calc(100% - 2px)); border-radius: 4px 4px 0 0; background: var(--c-night); }
+.bar.is-zero { border-radius: 2px 2px 0 0; opacity: 0.55; }
+.tcard-wake .bar { background: var(--c-wake); }
+.tcard-nap .bar { background: var(--c-nap); }
+.tcard-feed .bar { background: var(--c-feed); }
+.col:hover .bar, .col.is-on .bar { filter: brightness(1.08); }
+.dot { position: absolute; left: 50%; width: 8px; height: 8px; margin: 0 0 -4px -4px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--card); }
+.is-dense .dot { width: 6px; height: 6px; margin: 0 0 -3px -3px; box-shadow: 0 0 0 1.5px var(--card); }
+.plot-x { grid-column: 2; margin-top: 5px; }
+.plot-x span { min-width: 0; text-align: center; font: 600 10.5px var(--text); color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.tlegend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 10px 0 0 36px; font-size: 12px; color: var(--ink-2); }
+.tlegend span { display: inline-flex; align-items: center; gap: 6px; }
+.key { display: inline-block; flex: none; }
+.key-bar { width: 10px; height: 10px; border-radius: 3px 3px 0 0; background: var(--c-night); }
+.key-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
+
+.ttable { margin-top: 12px; border: 1px solid var(--line); border-radius: 22px; background: var(--card); }
+.ttable summary { padding: 13px 16px; font: 600 14px var(--text); color: var(--ink-2); cursor: pointer; }
+.ttable-scroll { overflow-x: auto; padding: 0 8px 10px; }
+.ttable table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.ttable th, .ttable td { padding: 7px 4px; text-align: right; vertical-align: top; white-space: nowrap; border-top: 1px solid var(--line); }
+.ttable thead th { border-top: 0; font: 700 10px var(--text); letter-spacing: 0.03em; text-transform: uppercase; color: var(--ink-3); }
+.ttable th:first-child { text-align: left; }
+.ttable tbody th { font-weight: 600; color: var(--ink); }
+.ttable td { color: var(--ink); }
+.ttable .is-empty th, .ttable .is-empty td { color: var(--ink-3); font-weight: 400; }
+.ttable small { display: block; font-size: 11px; color: var(--ink-3); }
+/* Phones: the month and the "longest stretch" column give way so the table fits without scrolling. */
+.ttable .mo, .ttable .wide-only { display: none; }
 
 /* ---------- foods view ---------- */
 
@@ -765,7 +825,10 @@ html.is-dragging, html.is-dragging * { cursor: grabbing !important; user-select:
   .top { flex-wrap: nowrap; }
   .tabs { order: 0; width: auto; }
   .tab { flex: none; padding-inline: 18px; }
-  .kpis { grid-template-columns: repeat(4, 1fr); }
+  .tcards { grid-template-columns: 1fr 1fr; }
+  .ttable .mo { display: inline; }
+  .ttable .wide-only { display: table-cell; }
+  .ttable th, .ttable td { padding: 7px 10px; }
   .row-track { height: 30px; }
 }
 
